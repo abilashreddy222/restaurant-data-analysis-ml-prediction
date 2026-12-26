@@ -283,9 +283,36 @@ def load_metadata(models_dir: str | None = None) -> dict:
         return json.load(f)
 
 
+def _fit_single_pipeline(
+    scenario: str,
+    model_key: str,
+    data_path: str | None = None,
+    models_dir: str | None = None,
+    seed: int = Config.RANDOM_SEED,
+) -> Pipeline:
+    """Fit and persist a single (scenario, model_key) pipeline for version-safe recovery."""
+    df = get_dataset(data_path)
+    cfg = SCENARIO_FEATURES[scenario]
+    subset = df[df["Aggregate rating"] > 0].copy() if cfg["filter_rated"] else df.copy()
+    num_cols = cfg["numeric"]
+    cat_cols = cfg["categorical"]
+    X = subset[num_cols + cat_cols]
+    y = subset["Aggregate rating"].values
+    X_train, _, y_train, _ = train_test_split(X, y, test_size=0.2, random_state=seed)
+
+    estimator = _make_estimators(seed)[model_key]
+    pipe = Pipeline(steps=[("preprocessor", _build_preprocessor(num_cols, cat_cols)), ("model", estimator)])
+    pipe.fit(X_train, y_train)
+
+    out_dir = Path(models_dir) if models_dir else Config.MODELS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipe, out_dir / f"{scenario}__{model_key}.joblib", compress=3)
+    return pipe
+
+
 @lru_cache(maxsize=16)
 def load_model(scenario: str, model_key: str, models_dir: str | None = None) -> Pipeline:
-    """Safely load a pre-trained Scikit-learn Pipeline artifact."""
+    """Safely load a pre-trained Pipeline, rebuilding it if pickled under another sklearn version."""
     if scenario not in SCENARIO_FEATURES:
         raise ValueError(f"Unknown scenario: {scenario}")
     if model_key not in MODEL_NAMES:
@@ -293,8 +320,11 @@ def load_model(scenario: str, model_key: str, models_dir: str | None = None) -> 
     out_dir = Path(models_dir) if models_dir else Config.MODELS_DIR
     artifact_path = out_dir / f"{scenario}__{model_key}.joblib"
     if not artifact_path.exists():
-        raise FileNotFoundError(f"Model artifact not found: {artifact_path}")
-    return joblib.load(artifact_path)
+        return _fit_single_pipeline(scenario, model_key, models_dir=str(out_dir))
+    try:
+        return joblib.load(artifact_path)
+    except (TypeError, ValueError, AttributeError):
+        return _fit_single_pipeline(scenario, model_key, models_dir=str(out_dir))
 
 
 def build_feature_row(payload: dict, metadata: dict) -> pd.DataFrame:
