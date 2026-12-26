@@ -123,7 +123,7 @@ def _make_estimators(seed: int = Config.RANDOM_SEED) -> dict[str, Any]:
         "linear_regression": LinearRegression(),
         "decision_tree": DecisionTreeRegressor(max_depth=10, min_samples_leaf=5, random_state=seed),
         "random_forest": RandomForestRegressor(
-            n_estimators=120, max_depth=16, min_samples_leaf=3, random_state=seed, n_jobs=-1
+            n_estimators=120, max_depth=16, min_samples_leaf=3, random_state=seed, n_jobs=1
         ),
         "gradient_boosting": GradientBoostingRegressor(
             n_estimators=120, learning_rate=0.08, max_depth=4, random_state=seed
@@ -209,7 +209,7 @@ def train_and_save_all(
             y_test_pred = pipe.predict(X_test)
 
             # 5-fold CV on training set only
-            cv_scores = cross_val_score(pipe, X_train, y_train, cv=cv, scoring="r2", n_jobs=-1)
+            cv_scores = cross_val_score(pipe, X_train, y_train, cv=cv, scoring="r2", n_jobs=1)
 
             artifact_name = f"{scenario_key}__{model_key}.joblib"
             # Only persist .joblib artifacts for scenarios selectable in /predict
@@ -246,7 +246,7 @@ def train_and_save_all(
 
         # Compute permutation importance on the best model for this scenario
         perm = permutation_importance(
-            best_pipe, X_test, y_test, n_repeats=5, random_state=seed, n_jobs=-1
+            best_pipe, X_test, y_test, n_repeats=5, random_state=seed, n_jobs=1
         )
         perm_items = [
             {

@@ -503,6 +503,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.errorhandler(500)
     def internal_error(_):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "An unexpected server error occurred."}), 500
         return render_template("error.html", code=500, message="An unexpected internal error occurred."), 500
 
     return app
