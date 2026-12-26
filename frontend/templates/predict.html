@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block page_title %}Predict a Rating{% endblock %}
+
+{% block content %}
+<div class="notice notice-warning">
+  <strong>Note:</strong> Predictions are statistical estimates from historical restaurant data — not guaranteed future ratings.
+</div>
+
+<div id="predict-error" class="notice notice-danger" style="{% if not error_msg %}display: none;{% endif %}">{{ error_msg or '' }}</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Restaurant Parameters</h3>
+    <p class="card-subtitle">Choose restaurant details to get an instant rating estimate (no page reload).</p>
+    <form id="predict-form" method="post" action="{{ url_for('predict') }}">
+      <div class="filter-bar">
+        <div class="form-group">
+          <label for="scenario">What are you estimating?</label>
+          <select id="scenario" name="scenario">
+            <option value="rated_with_votes" {% if form_data.scenario == 'rated_with_votes' %}selected{% endif %}>Existing Restaurant (has customer votes)</option>
+            <option value="pre_launch" {% if form_data.scenario == 'pre_launch' %}selected{% endif %}>New Restaurant (no votes yet)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="model_key">Trained Model</label>
+          <select id="model_key" name="model_key">
+            {% for m_key, m_label in model_names.items() %}
+            <option value="{{ m_key }}" {% if form_data.model_key == m_key %}selected{% endif %}>{{ m_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="city">City</label>
+          <select id="city" name="city">
+            {% for c in options.cities %}
+            <option value="{{ c }}" {% if form_data.city == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="primary_cuisine">Primary Cuisine</label>
+          <select id="primary_cuisine" name="primary_cuisine">
+            {% for c in options.cuisines %}
+            <option value="{{ c }}" {% if form_data.primary_cuisine == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="price_range">Price Tier (1–4)</label>
+          <select id="price_range" name="price_range">
+            {% for p in [1, 2, 3, 4] %}
+            <option value="{{ p }}" {% if form_data.price_range|string == p|string %}selected{% endif %}>Tier {{ p }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="average_cost">Average Cost for Two <span id="cost-currency-label" class="kpi-note"></span></label>
+          <input type="number" id="average_cost" name="average_cost" min="0" max="1000000" step="10" value="{{ form_data.average_cost }}" required />
+        </div>
+        <div class="form-group" id="votes-group">
+          <label for="votes">Customer Votes</label>
+          <input type="number" id="votes" name="votes" min="0" max="100000" value="{{ form_data.votes }}" />
+        </div>
+        <div class="form-group">
+          <label for="cuisine_count">Number of Cuisines</label>
+          <input type="number" id="cuisine_count" name="cuisine_count" min="1" max="10" value="{{ form_data.cuisine_count }}" />
+        </div>
+        <div class="form-group">
+          <label for="has_online_delivery">Online Delivery</label>
+          <select id="has_online_delivery" name="has_online_delivery">
+            <option value="1" {% if form_data.has_online_delivery == '1' %}selected{% endif %}>Yes</option>
+            <option value="0" {% if form_data.has_online_delivery == '0' %}selected{% endif %}>No</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="has_table_booking">Table Booking</label>
+          <select id="has_table_booking" name="has_table_booking">
+            <option value="1" {% if form_data.has_table_booking == '1' %}selected{% endif %}>Yes</option>
+            <option value="0" {% if form_data.has_table_booking == '0' %}selected{% endif %}>No</option>
+          </select>
+        </div>
+      </div>
+      <p id="city-sample-note" class="kpi-note" style="margin-bottom: 12px; display: none;"></p>
+      <button type="submit" id="predict-btn" class="btn btn-primary">Estimate Rating</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Prediction Result &amp; Explanation</h3>
+    <div id="result-placeholder" style="{% if prediction_result %}display: none;{% endif %}">
+      <p class="card-subtitle" style="margin-top: 12px;">Click <strong>Estimate Rating</strong> on the left to see the predicted score and which factors pushed it up or down.</p>
+    </div>
+    <div id="result-panel" style="{% if not prediction_result %}display: none;{% endif %}">
+      <div class="prediction-score-box">
+        <span class="prediction-score" id="res-score">{{ prediction_result.predicted_rating if prediction_result else '' }} / 5.0</span>
+        <span id="res-quality-badge" class="badge {% if prediction_result and prediction_result.predicted_rating >= 4.0 %}badge-success{% elif prediction_result and prediction_result.predicted_rating >= 3.0 %}badge-accent{% else %}badge-warning{% endif %}">
+          {% if prediction_result %}
+            {% if prediction_result.predicted_rating >= 4.0 %}Very Good / Excellent{% elif prediction_result.predicted_rating >= 3.0 %}Good / Solid{% else %}Below Average{% endif %}
+          {% endif %}
+        </span>
+        <span class="badge badge-muted" id="res-model">{{ prediction_result.model_name if prediction_result else '' }}</span>
+      </div>
+      <div class="rating-bar-track">
+        <div class="rating-bar-fill" id="res-bar" style="width: {{ ((prediction_result.predicted_rating / 5.0) * 100) if prediction_result else 0 }}%;"></div>
+      </div>
+      <p class="card-subtitle" id="res-scenario">{{ prediction_result.scenario_label if prediction_result else '' }}</p>
+
+      <h4 style="font-size: 13px; margin: 16px 0 6px;">Key Factors Behind This Estimate</h4>
+      <p class="kpi-note" style="margin-bottom: 10px;">
+        Compares your choice against a typical average restaurant. A <strong style="color: var(--success);">+</strong> pushes the rating higher; a <strong style="color: var(--warning);">&minus;</strong> pulls it lower.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Feature</th><th>Your Input</th><th>Baseline</th><th>Impact</th></tr></thead>
+          <tbody id="res-explanation-body">
+            {% for item in explanation %}
+            <tr>
+              <td>{{ item.feature }}</td>
+              <td>{{ item.input_value }}</td>
+              <td>{{ item.baseline_value }}</td>
+              <td>
+                {% if item.direction == 'positive' %}
+                <span class="badge badge-success">+{{ item.impact }}</span>
+                {% elif item.direction == 'negative' %}
+                <span class="badge badge-warning">{{ item.impact }}</span>
+                {% else %}
+                <span class="badge badge-muted">{{ item.impact }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top: 20px;">
+  <h3 class="card-title">Recent Prediction History (Saved in SQLite)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Time (UTC)</th><th>Scenario</th><th>Model</th><th>City</th><th>Cuisine</th><th>Tier</th><th>Votes</th><th>Predicted</th></tr>
+      </thead>
+      <tbody id="history-body">
+        {% for p in recent_predictions %}
+        <tr>
+          <td>{{ p.created_at }}</td>
+          <td>{{ p.scenario }}</td>
+          <td>{{ p.model_name }}</td>
+          <td>{{ p.city }}</td>
+          <td>{{ p.primary_cuisine }}</td>
+          <td>Tier {{ p.price_range }}</td>
+          <td>{{ p.votes if p.votes is not none else '—' }}</td>
+          <td><span class="badge badge-accent">{{ p.predicted_rating }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align: center; color: var(--text-secondary);">No predictions recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("predict-form");
+  const btn = document.getElementById("predict-btn");
+  const errBox = document.getElementById("predict-error");
+  const scenarioEl = document.getElementById("scenario");
+  const votesGroup = document.getElementById("votes-group");
+  const cityEl = document.getElementById("city");
+  const currencyLabel = document.getElementById("cost-currency-label");
+  const cityNote = document.getElementById("city-sample-note");
+  const cityMeta = {{ city_meta_json | safe }};
+
+  function syncVotesVisibility() {
+    if (!scenarioEl || !votesGroup) return;
+    votesGroup.style.opacity = scenarioEl.value === "pre_launch" ? "0.45" : "1";
+  }
+
+  function syncCityContext() {
+    if (!cityEl) return;
+    const info = cityMeta[cityEl.value];
+    if (info && currencyLabel) {
+      currencyLabel.textContent = info.currency ? `(${info.currency} · typical ~${info.median_cost})` : "";
+    }
+    if (info && cityNote) {
+      if (info.count < 10) {
+        cityNote.style.display = "block";
+        cityNote.textContent = `Note: "${cityEl.value}" has only ${info.count} listing(s) in the dataset, so this estimate relies mainly on price tier, cuisine, and votes.`;
+      } else {
+        cityNote.style.display = "none";
+      }
+    }
+  }
+
+  if (scenarioEl) {
+    scenarioEl.addEventListener("change", syncVotesVisibility);
+    syncVotesVisibility();
+  }
+  if (cityEl) {
+    cityEl.addEventListener("change", syncCityContext);
+    syncCityContext();
+  }
+
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Estimating...";
+
+      const payload = Object.fromEntries(new FormData(form).entries());
+      try {
+        const resp = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.error || "Prediction failed.");
+        }
+
+        document.getElementById("result-placeholder").style.display = "none";
+        document.getElementById("result-panel").style.display = "block";
+        document.getElementById("res-score").textContent = `${data.predicted_rating} / 5.0`;
+        document.getElementById("res-model").textContent = data.model_name;
+        document.getElementById("res-scenario").textContent = data.scenario_label;
+        document.getElementById("res-bar").style.width = `${(data.predicted_rating / 5.0) * 100}%`;
+
+        const qBadge = document.getElementById("res-quality-badge");
+        if (data.predicted_rating >= 4.0) {
+          qBadge.className = "badge badge-success";
+          qBadge.textContent = "Very Good / Excellent";
+        } else if (data.predicted_rating >= 3.0) {
+          qBadge.className = "badge badge-accent";
+          qBadge.textContent = "Good / Solid";
+        } else {
+          qBadge.className = "badge badge-warning";
+          qBadge.textContent = "Below Average";
+        }
+
+        const expBody = document.getElementById("res-explanation-body");
+        expBody.innerHTML = data.explanation.map((item) => {
+          const cls = item.direction === "positive" ? "badge-success" : (item.direction === "negative" ? "badge-warning" : "badge-muted");
+          const sign = item.direction === "positive" ? "+" : "";
+          return `<tr><td>${item.feature}</td><td>${item.input_value}</td><td>${item.baseline_value}</td><td><span class="badge ${cls}">${sign}${item.impact}</span></td></tr>`;
+        }).join("");
+
+        const histBody = document.getElementById("history-body");
+        histBody.innerHTML = data.recent_predictions.map((p) => {
+          const v = p.votes !== null && p.votes !== undefined ? p.votes : "—";
+          return `<tr><td>${p.created_at}</td><td>${p.scenario}</td><td>${p.model_name}</td><td>${p.city}</td><td>${p.primary_cuisine}</td><td>Tier ${p.price_range}</td><td>${v}</td><td><span class="badge badge-accent">${p.predicted_rating}</span></td></tr>`;
+        }).join("");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Estimate Rating";
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

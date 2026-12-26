@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block page_title %}Geographic Analysis{% endblock %}
+
+{% block content %}
+<div class="notice">
+  <strong>What this page shows:</strong> Where restaurants are located around the world, which cities have the most listings, and which neighborhoods have the highest average ratings. (Excludes {{ 9551 - geo.valid_coord_count }} listings with missing/zeroed GPS coordinates from the map.)
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+  <h3 class="card-title">Global Restaurant Locations (Sampled 1,500 Valid Coordinates)</h3>
+  <p class="card-subtitle">Interactive geographic scatter colored by Aggregate Rating.</p>
+  <div id="chart-geo-map" class="chart-box-tall"></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Top Cities by Restaurant Count</h3>
+    <div id="chart-geo-cities" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Country Distribution</h3>
+    <div id="chart-geo-countries" class="chart-box"></div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Top 20 Cities Summary</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>City</th><th>Country</th><th>Count</th><th>Rated Avg</th><th>Top Cuisine</th></tr>
+        </thead>
+        <tbody>
+          {% for c in geo.top_cities %}
+          <tr>
+            <td>{{ c.City }}</td>
+            <td>{{ c.Country }}</td>
+            <td>{{ "{:,}".format(c.restaurant_count) }}</td>
+            <td>{{ c.avg_rating_rated }}</td>
+            <td>{{ c.top_cuisine }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Highest-Rated Localities (&ge;15 Restaurants)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Locality</th><th>City</th><th>Count</th><th>Avg Rating</th><th>Top Cuisine</th></tr>
+        </thead>
+        <tbody>
+          {% for loc in geo.top_localities %}
+          <tr>
+            <td class="wrap-cell">{{ loc.Locality }}</td>
+            <td>{{ loc.City }}</td>
+            <td>{{ loc.restaurant_count }}</td>
+            <td><span class="badge badge-success">{{ loc.avg_rating }}</span></td>
+            <td>{{ loc.top_cuisine }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const g = {{ geo_json | safe }};
+
+  renderChart("chart-geo-map", [{
+    type: "scattergeo",
+    mode: "markers",
+    lat: g.map_points.lat,
+    lon: g.map_points.lon,
+    text: g.map_points.name.map((n, i) => `${n} (${g.map_points.city[i]}) — Rating: ${g.map_points.rating[i]}`),
+    marker: {
+      size: 5,
+      color: g.map_points.rating,
+      colorscale: "YlGnBu",
+      cmin: 0,
+      cmax: 5,
+      colorbar: { title: "Rating" }
+    }
+  }], {
+    geo: {
+      bgcolor: "rgba(0,0,0,0)",
+      showland: true,
+      landcolor: "#202329",
+      countrycolor: "#2F343D",
+      coastlinecolor: "#3B424E",
+      projection: { type: "natural earth" }
+    },
+    margin: { t: 10, b: 10, l: 10, r: 10 }
+  });
+
+  const top10 = g.top_cities.slice(0, 10);
+  renderChart("chart-geo-cities", [{
+    x: top10.map(c => c.City),
+    y: top10.map(c => c.restaurant_count),
+    type: "bar",
+    marker: { color: "#6489D8" }
+  }], { margin: { b: 84, r: 24 }, xaxis: { title: "City", automargin: true }, yaxis: { title: "Restaurants" } });
+
+  const countries = g.country_stats.slice(0, 10);
+  renderChart("chart-geo-countries", [{
+    y: countries.map(c => c.Country).reverse(),
+    x: countries.map(c => c.restaurant_count).reverse(),
+    type: "bar",
+    orientation: "h",
+    marker: { color: "#4CA87A" }
+  }], { margin: { l: 120, r: 16, t: 16, b: 44 }, xaxis: { title: "Restaurants" } });
+});
+</script>
+{% endblock %}

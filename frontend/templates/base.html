@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ project_title }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='6') }}" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem("theme");
+      if (saved === "light" || saved === "dark") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    })();
+  </script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js', v='4') }}" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+        <div>
+          <h1 class="brand-title">{{ project_title }}</h1>
+          <div class="brand-subtitle">Analytics &amp; ML Platform</div>
+        </div>
+        <button type="button" class="menu-toggle" id="sidebar-close" aria-label="Close navigation">&times;</button>
+      </div>
+      <nav class="sidebar-nav" aria-label="Primary Navigation">
+        <div class="nav-section-label">Explore Data</div>
+        <a href="{{ url_for('overview') }}" class="nav-link {% if active_endpoint == 'overview' %}active{% endif %}">Dashboard Overview</a>
+        <a href="{{ url_for('explorer') }}" class="nav-link {% if active_endpoint == 'explorer' %}active{% endif %}">Search Restaurants</a>
+        <a href="{{ url_for('geographic') }}" class="nav-link {% if active_endpoint == 'geographic' %}active{% endif %}">Cities &amp; Map</a>
+        <a href="{{ url_for('cuisines') }}" class="nav-link {% if active_endpoint == 'cuisines' %}active{% endif %}">Popular Cuisines</a>
+        <a href="{{ url_for('ratings') }}" class="nav-link {% if active_endpoint == 'ratings' %}active{% endif %}">Ratings &amp; Votes</a>
+        <a href="{{ url_for('pricing') }}" class="nav-link {% if active_endpoint == 'pricing' %}active{% endif %}">Prices &amp; Value</a>
+
+        <div class="nav-section-label">Rating Predictor</div>
+        <a href="{{ url_for('predict') }}" class="nav-link {% if active_endpoint == 'predict' %}active{% endif %}">Predict a Rating</a>
+        <a href="{{ url_for('performance') }}" class="nav-link {% if active_endpoint == 'performance' %}active{% endif %}">Model Accuracy</a>
+      </nav>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation">&#9776;</button>
+          <h2 class="page-heading">{% block page_title %}Overview{% endblock %}</h2>
+        </div>
+        <div class="topbar-meta actions-row">
+          {% block topbar_actions %}{% endblock %}
+          <button type="button" class="btn btn-secondary" id="theme-toggle" aria-label="Toggle dark or light theme">Light Mode</button>
+        </div>
+      </header>
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="app-footer">
+        <div>&copy; 2026 {{ project_title }}</div>
+        <div class="footer-links">
+          <a href="{{ url_for('about') }}">About</a>
+          <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+          <a href="{{ url_for('cookies') }}">Cookie Notice</a>
+          <a href="{{ url_for('terms') }}">Terms of Use</a>
+          <button type="button" class="footer-link-btn" id="open-cookie-prefs">Cookie Preferences</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <div class="cookie-banner" id="cookie-banner" role="dialog" aria-label="Cookie notice" style="display: none;">
+    <div class="cookie-text">
+      <strong>Cookie &amp; Storage Notice:</strong> We use zero ad or tracking cookies. With your permission, we use browser storage only to remember your Light/Dark theme preference.
+      <a href="{{ url_for('cookies') }}">Learn more</a>
+    </div>
+    <div class="actions-row">
+      <button type="button" class="btn btn-secondary" id="cookie-decline">Decline</button>
+      <button type="button" class="btn btn-primary" id="cookie-accept">Accept</button>
+    </div>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block page_title %}Model Accuracy{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 18px;">
+  <h3 class="card-title">How Accurate Are Our Rating Predictions?</h3>
+  <p class="card-subtitle" style="margin-bottom: 12px;">
+    We tested four Machine Learning models on <strong>{{ "{:,}".format(scenario_data.row_count) }}</strong> real restaurants. Pick a scenario below to see how well each model predicts restaurant ratings:
+  </p>
+  <form method="get" action="{{ url_for('performance') }}" class="actions-row">
+    <label for="scenario" style="margin-right: 6px;">Choose Test Scenario:</label>
+    <select id="scenario" name="scenario" style="max-width: 440px;" onchange="this.form.submit()">
+      <option value="full_dataset_audit" {% if selected_scenario == 'full_dataset_audit' %}selected{% endif %}>All Restaurants (9,551 listings, incl. unrated 0.0)</option>
+      <option value="rated_with_votes" {% if selected_scenario == 'rated_with_votes' %}selected{% endif %}>Rated Restaurants Only (7,403 listings, with votes)</option>
+      <option value="pre_launch" {% if selected_scenario == 'pre_launch' %}selected{% endif %}>New Restaurants (7,403 listings, without votes)</option>
+    </select>
+  </form>
+</div>
+
+{% set best = scenario_data.models[scenario_data.best_model] %}
+<div class="grid grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Best Performing Model</div>
+    <div class="kpi-value">{{ best.display_name.replace(" Regressor", "") }}</div>
+    <div class="kpi-note">Highest accuracy on unseen test data</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Accuracy Score (R&sup2;)</div>
+    <div class="kpi-value">{{ "%.1f"|format(best.test.r2 * 100) }}%</div>
+    <div class="kpi-note">How much of the rating pattern the model explains</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Typical Error (MAE)</div>
+    <div class="kpi-value">&plusmn;{{ "%.2f"|format(best.test.mae) }} stars</div>
+    <div class="kpi-note">Average difference from the real customer rating</div>
+  </div>
+</div>
+
+<div class="notice">
+  <strong>Why 96.3% vs. 65.1%?</strong> Across <em>All Restaurants</em>, the model gets <strong>96.3%</strong> because it easily spots unrated restaurants (0.0 stars when votes &le; 3). Among <em>Rated Restaurants Only</em> (1.8–4.9 stars), predicting exact decimal scores gets <strong>65.1%</strong> — still accurate within <strong>&plusmn;0.24 stars</strong> on average.
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+  <h3 class="card-title">Model Comparison</h3>
+  <p class="card-subtitle">Higher Accuracy Score (%) and smaller Typical Error (stars) mean a better model.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Accuracy Score (R&sup2;)</th>
+          <th>Typical Error (MAE)</th>
+          <th>5-Fold Consistency</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m_key, m in scenario_data.models.items() %}
+        <tr>
+          <td>
+            <strong>{{ m.display_name.replace(" Regressor", "") }}</strong>
+            {% if m_key == scenario_data.best_model %}<span class="badge badge-success">Best</span>{% endif %}
+          </td>
+          <td><strong>{{ "%.1f"|format(m.test.r2 * 100) }}%</strong> <span class="kpi-note">({{ m.test.r2 }})</span></td>
+          <td>&plusmn;{{ "%.2f"|format(m.test.mae) }} stars</td>
+          <td>{{ "%.1f"|format(m.cv_r2_mean * 100) }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <details style="margin-top: 14px;">
+    <summary style="cursor: pointer; font-size: 12.5px; color: var(--accent);">Show technical metrics (Train R&sup2;, MSE, RMSE)</summary>
+    <div class="table-wrap" style="margin-top: 10px;">
+      <table>
+        <thead>
+          <tr><th>Model</th><th>Test R&sup2;</th><th>Train R&sup2;</th><th>5-Fold CV R&sup2;</th><th>Test MAE</th><th>Test MSE</th><th>Test RMSE</th></tr>
+        </thead>
+        <tbody>
+          {% for m_key, m in scenario_data.models.items() %}
+          <tr>
+            <td>{{ m.display_name }}</td>
+            <td>{{ m.test.r2 }}</td>
+            <td>{{ m.train.r2 }}</td>
+            <td>{{ m.cv_r2_mean }} &plusmn; {{ m.cv_r2_std }}</td>
+            <td>{{ m.test.mae }}</td>
+            <td>{{ m.test.mse }}</td>
+            <td>{{ m.test.rmse }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Which Model Is Most Accurate?</h3>
+    <p class="card-subtitle">Higher bars mean better rating predictions.</p>
+    <div id="chart-model-r2" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">What Matters Most for Ratings?</h3>
+    <p class="card-subtitle">Top factors the best model relies on when estimating a score.</p>
+    <div id="chart-perm-imp" class="chart-box"></div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">How Close Are the Predictions?</h3>
+    <p class="card-subtitle">Dots closer to the green dashed line mean more accurate estimates.</p>
+    <div id="chart-actual-pred" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">How Big Are the Mistakes?</h3>
+    <p class="card-subtitle">Most prediction errors are clustered close to 0.0 stars.</p>
+    <div id="chart-residuals" class="chart-box"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const s = {{ scenario_json | safe }};
+  const models = Object.values(s.models);
+  const best = s.models[s.best_model];
+
+  renderChart("chart-model-r2", [
+    {
+      name: "Accuracy (%)",
+      x: models.map(m => m.display_name.replace(" Regressor", "")),
+      y: models.map(m => Math.round(m.test.r2 * 1000) / 10),
+      type: "bar",
+      marker: { color: "#6489D8" },
+      text: models.map(m => `${(m.test.r2 * 100).toFixed(1)}%`),
+      textposition: "outside"
+    }
+  ], { margin: { b: 78, t: 28 }, xaxis: { tickangle: -15, automargin: true }, yaxis: { title: "Accuracy Score (%)", range: [0, 110] } });
+
+  const topPerm = s.permutation_importance.slice(0, 8).reverse();
+  renderChart("chart-perm-imp", [{
+    y: topPerm.map(p => p.feature),
+    x: topPerm.map(p => p.importance),
+    type: "bar", orientation: "h", marker: { color: "#4CA87A" }
+  }], { margin: { l: 140, r: 16, t: 16, b: 48 }, xaxis: { title: "Impact on Accuracy" } });
+
+  renderChart("chart-actual-pred", [
+    {
+      x: best.sample_actual, y: best.sample_predicted,
+      mode: "markers", type: "scatter", name: "Predictions",
+      marker: { size: 6, opacity: 0.65, color: "#6489D8" }
+    },
+    {
+      x: [0, 5], y: [0, 5], mode: "lines", name: "Perfect Match",
+      line: { color: "#4CA87A", dash: "dash" }
+    }
+  ], { xaxis: { title: "Real Rating" }, yaxis: { title: "Predicted Rating" } });
+
+  renderChart("chart-residuals", [{
+    x: best.sample_residuals, type: "histogram",
+    marker: { color: "#6489D8" }, nbinsx: 30
+  }], { xaxis: { title: "Error (Real - Predicted Stars)" }, yaxis: { title: "Number of Restaurants" } });
+});
+</script>
+{% endblock %}

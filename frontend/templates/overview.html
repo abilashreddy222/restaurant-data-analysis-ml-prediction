@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block page_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px;">
+  <h3 class="card-title">Restaurant Data Analysis &amp; Rating Prediction</h3>
+  <p class="card-subtitle" style="margin-bottom: 14px;">
+    Explore trends across <strong>{{ "{:,}".format(kpis.total_restaurants) }}</strong> real restaurants in <strong>{{ kpis.unique_cities }}</strong> cities, or estimate a restaurant's rating out of 5.0 using trained Machine Learning models.
+  </p>
+  <div class="actions-row">
+    <a href="{{ url_for('predict') }}" class="btn btn-primary">Predict a Restaurant Rating</a>
+    <a href="{{ url_for('explorer') }}" class="btn btn-secondary">Search &amp; Filter Restaurants</a>
+    <a href="{{ url_for('performance') }}" class="btn btn-secondary">View Model Accuracy</a>
+  </div>
+</div>
+
+<div class="grid grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Restaurants</div>
+    <div class="kpi-value">{{ "{:,}".format(kpis.total_restaurants) }}</div>
+    <div class="kpi-note">{{ "{:,}".format(kpis.rated_restaurants) }} rated &middot; {{ "{:,}".format(kpis.unrated_restaurants) }} not rated</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Average Rating (Rated)</div>
+    <div class="kpi-value">{{ kpis.avg_rating_rated }} / 5.0</div>
+    <div class="kpi-note">{{ "{:,}".format(kpis.total_votes) }} total customer votes</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Cuisines &amp; Locations</div>
+    <div class="kpi-value">{{ kpis.unique_cuisines }} Cuisines</div>
+    <div class="kpi-note">{{ kpis.unique_cities }} cities across {{ kpis.unique_countries }} countries</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Online Delivery &amp; Booking</div>
+    <div class="kpi-value">{{ kpis.online_delivery_pct }}% Delivery</div>
+    <div class="kpi-note">{{ kpis.table_booking_pct }}% offer table booking</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+      <h3 class="card-title">Rating Distribution</h3>
+      <a href="{{ url_for('ratings') }}" class="kpi-note">Deep dive &rarr;</a>
+    </div>
+    <p class="card-subtitle">Most rated restaurants score 3.0–3.9; 0.0 represents unrated listings (&le;3 votes).</p>
+    <div id="chart-rating-dist" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+      <h3 class="card-title">Top 12 Popular Cuisines</h3>
+      <a href="{{ url_for('cuisines') }}" class="kpi-note">Deep dive &rarr;</a>
+    </div>
+    <p class="card-subtitle">Unique restaurants offering each cuisine.</p>
+    <div id="chart-cuisine-pop" class="chart-box"></div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+      <h3 class="card-title">Top 10 Cities</h3>
+      <a href="{{ url_for('geographic') }}" class="kpi-note">Map &amp; cities &rarr;</a>
+    </div>
+    <p class="card-subtitle">Listing counts across the largest cities in the dataset.</p>
+    <div id="chart-city-count" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+      <h3 class="card-title">Restaurants by Price Tier</h3>
+      <a href="{{ url_for('pricing') }}" class="kpi-note">Price analysis &rarr;</a>
+    </div>
+    <p class="card-subtitle">Tier 1 (budget) through Tier 4 (fine dining).</p>
+    <div id="chart-price-dist" class="chart-box"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const c = {{ charts_json | safe }};
+
+  renderChart("chart-rating-dist", [{
+    x: c.rating_dist.x, y: c.rating_dist.y, type: "bar",
+    marker: { color: "#6489D8" }
+  }], { xaxis: { title: "Aggregate Rating" }, yaxis: { title: "Restaurants" } });
+
+  renderChart("chart-cuisine-pop", [{
+    y: c.cuisine_pop.cuisines.slice().reverse(),
+    x: c.cuisine_pop.counts.slice().reverse(),
+    type: "bar", orientation: "h", marker: { color: "#6489D8" }
+  }], { margin: { l: 120, r: 16, t: 16, b: 44 }, xaxis: { title: "Restaurants" } });
+
+  renderChart("chart-city-count", [{
+    x: c.city_chart.cities, y: c.city_chart.counts, type: "bar",
+    marker: { color: "#4CA87A" }
+  }], { xaxis: { title: "City" }, yaxis: { title: "Restaurants" } });
+
+  renderChart("chart-price-dist", [{
+    x: c.price_dist.labels, y: c.price_dist.values, type: "bar",
+    marker: { color: "#D49A45" }
+  }], { xaxis: { title: "Price Tier" }, yaxis: { title: "Restaurants" } });
+});
+</script>
+{% endblock %}

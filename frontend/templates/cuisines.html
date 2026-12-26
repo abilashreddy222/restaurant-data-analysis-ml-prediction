@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block page_title %}Cuisine Analysis{% endblock %}
+
+{% block content %}
+<div class="notice">
+  <strong>What this page shows:</strong> Which food types (cuisines) are most common vs. highest rated. Because one restaurant can serve multiple cuisines (like "North Indian, Chinese"), we count it under each cuisine it offers while keeping the unique restaurant total at <strong>{{ "{:,}".format(data.unique_restaurants) }}</strong>.
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Most Popular Cuisines</h3>
+    <div id="chart-cuisine-pop" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Highest-Rated Cuisines (&ge;20 Restaurants)</h3>
+    <div id="chart-cuisine-high" class="chart-box"></div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+  <h3 class="card-title">Cuisine Popularity Across Top 5 Cities</h3>
+  <p class="card-subtitle">Unique restaurant counts for top 8 cuisines in the 5 largest cities.</p>
+  <div id="chart-cuisine-heatmap" class="chart-box-tall"></div>
+</div>
+
+<div class="card">
+  <h3 class="card-title">Top 15 Cuisines Breakdown</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Cuisine</th><th>Restaurants</th><th>Avg Rating (Rated)</th><th>Avg Rating (All)</th><th>Total Votes</th><th>Avg Price Tier</th></tr>
+      </thead>
+      <tbody>
+        {% for row in data.most_popular %}
+        <tr>
+          <td><strong>{{ row.Cuisine }}</strong></td>
+          <td>{{ "{:,}".format(row.restaurant_count) }}</td>
+          <td>{{ row.avg_rating_rated }}</td>
+          <td>{{ row.avg_rating_all }}</td>
+          <td>{{ "{:,}".format(row.total_votes) }}</td>
+          <td>{{ row.avg_price_range }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const d = {{ data_json | safe }};
+
+  renderChart("chart-cuisine-pop", [{
+    y: d.most_popular.map(r => r.Cuisine).reverse(),
+    x: d.most_popular.map(r => r.restaurant_count).reverse(),
+    type: "bar", orientation: "h", marker: { color: "#6489D8" }
+  }], { margin: { l: 120, r: 16, t: 16, b: 44 }, xaxis: { title: "Unique Restaurants" } });
+
+  renderChart("chart-cuisine-high", [{
+    y: d.highest_rated.map(r => r.Cuisine).reverse(),
+    x: d.highest_rated.map(r => r.avg_rating_rated).reverse(),
+    type: "bar", orientation: "h", marker: { color: "#4CA87A" }
+  }], { margin: { l: 120, r: 16, t: 16, b: 44 }, xaxis: { title: "Average Rated Score", range: [0, 5] } });
+
+  renderChart("chart-cuisine-heatmap", [{
+    z: d.city_heatmap.matrix,
+    x: d.city_heatmap.cities,
+    y: d.city_heatmap.cuisines,
+    type: "heatmap",
+    colorscale: "Blues"
+  }], { margin: { l: 120, r: 20, t: 20, b: 48 } });
+});
+</script>
+{% endblock %}

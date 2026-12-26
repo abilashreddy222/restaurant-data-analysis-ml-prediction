@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block page_title %}Privacy Policy{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 860px;">
+  <h3 class="card-title">Privacy Policy</h3>
+  <p class="card-subtitle">Last updated: 2026 &middot; How this application handles data.</p>
+
+  <h4 style="margin-top: 18px; font-size: 14px;">1. About This Service</h4>
+  <p style="color: var(--text-secondary);">
+    <strong>Restaurant Data Analysis &amp; Rating Prediction</strong> is an interactive restaurant analytics and rating estimation web application.
+  </p>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">2. What Data We Collect</h4>
+  <ul style="color: var(--text-secondary); padding-left: 18px; line-height: 1.8;">
+    <li><strong>No Personal Accounts or Tracking:</strong> This app does not require registration, login, names, emails, or payment information, and does not use third-party advertising or behavioral analytics trackers.</li>
+    <li><strong>Prediction Inputs:</strong> When you use <em>Predict a Rating</em>, the restaurant parameters you submit (city, cuisine, price tier, cost, votes, service flags) and the predicted score are stored in the app's local SQLite database to display Recent Prediction History.</li>
+    <li><strong>External Assets:</strong> Charting (Plotly.js) and typography (Plus Jakarta Sans) are loaded from standard public CDNs, which receive standard HTTP request metadata (such as IP address and browser user-agent) when your browser fetches those assets.</li>
+  </ul>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">3. Disclaimer</h4>
+  <p style="color: var(--text-secondary);">
+    All restaurant listings come from the historical dataset included in this project, and machine learning predictions are statistical estimates only — not guaranteed customer ratings or business advice.
+  </p>
+</div>
+{% endblock %}

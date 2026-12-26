@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block page_title %}Cookie &amp; Storage Notice{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 860px;">
+  <h3 class="card-title">Cookie &amp; Local Storage Notice</h3>
+  <p class="card-subtitle">We keep browser storage minimal and transparent.</p>
+
+  <h4 style="margin-top: 18px; font-size: 14px;">1. No Advertising or Analytics Cookies</h4>
+  <p style="color: var(--text-secondary);">
+    This application does <strong>not</strong> set third-party advertising, cross-site tracking, or behavioral analytics cookies.
+  </p>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">2. Functional Browser Storage (<code>localStorage</code>)</h4>
+  <div class="table-wrap" style="margin-top: 8px;">
+    <table>
+      <thead><tr><th>Key</th><th>Purpose</th><th>When Stored</th></tr></thead>
+      <tbody>
+        <tr><td><code>cookie_consent</code></td><td class="wrap-cell">Remembers whether you accepted or declined optional preference storage.</td><td class="wrap-cell">When you click Accept or Decline on the notice banner.</td></tr>
+        <tr><td><code>theme</code></td><td class="wrap-cell">Remembers your Dark Mode or Light Mode selection across refreshes.</td><td class="wrap-cell">Only if preference storage is accepted (or when toggled).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin-top: 16px;">
+    <button type="button" class="btn btn-secondary" onclick="window.openCookieBanner && window.openCookieBanner()">Update Cookie Preferences</button>
+  </div>
+</div>
+{% endblock %}

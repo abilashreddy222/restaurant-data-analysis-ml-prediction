@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block page_title %}Rating Analysis{% endblock %}
+
+{% block content %}
+<div class="notice">
+  <strong>What this page shows:</strong> How customer ratings and vote counts relate. In this dataset, <strong>{{ "{:,}".format(data.unrated_count) }}</strong> restaurants have <strong>0.0 ("Not rated")</strong> simply because they have {{ data.unrated_max_votes }} or fewer votes, while restaurants with {{ data.rated_min_votes }}+ votes are rated between 1.8 and 4.9.
+</div>
+
+<div class="grid grid-kpi">
+  <div class="kpi-card">
+    <div class="kpi-label">Rated Restaurants</div>
+    <div class="kpi-value">{{ "{:,}".format(data.rated_count) }}</div>
+    <div class="kpi-note">Min votes: {{ data.rated_min_votes }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Unrated (0.0)</div>
+    <div class="kpi-value">{{ "{:,}".format(data.unrated_count) }}</div>
+    <div class="kpi-note">Max votes: {{ data.unrated_max_votes }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Votes Correlation (All)</div>
+    <div class="kpi-value">{{ data.corr_votes_all }}</div>
+    <div class="kpi-note">Pearson r with Aggregate rating</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Votes Correlation (Rated)</div>
+    <div class="kpi-value">{{ data.corr_votes_rated }}</div>
+    <div class="kpi-note">Among rated restaurants only</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Rating Category Summary</h3>
+    <div id="chart-rating-cats" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Votes vs. Rating (Rated Sample)</h3>
+    <div id="chart-votes-scatter" class="chart-box"></div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Table Booking vs. Average Rating (Rated)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Has Table Booking</th><th>Restaurants</th><th>Mean Rating</th><th>Median Rating</th></tr></thead>
+        <tbody>
+          {% for row in data.booking_impact %}
+          <tr>
+            <td>{{ row['Has Table booking'] }}</td>
+            <td>{{ "{:,}".format(row['count']) }}</td>
+            <td>{{ row['avg_rating'] }}</td>
+            <td>{{ row['median_rating'] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Online Delivery vs. Average Rating (Rated)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Has Online Delivery</th><th>Restaurants</th><th>Mean Rating</th><th>Median Rating</th></tr></thead>
+        <tbody>
+          {% for row in data.delivery_impact %}
+          <tr>
+            <td>{{ row['Has Online delivery'] }}</td>
+            <td>{{ "{:,}".format(row['count']) }}</td>
+            <td>{{ row['avg_rating'] }}</td>
+            <td>{{ row['median_rating'] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const d = {{ data_json | safe }};
+
+  renderChart("chart-rating-cats", [{
+    x: d.categories.map(c => c["Rating text"]),
+    y: d.categories.map(c => c.count),
+    type: "bar",
+    marker: { color: "#6489D8" }
+  }], { margin: { b: 84 }, xaxis: { title: "Rating Category", automargin: true }, yaxis: { title: "Restaurants" } });
+
+  renderChart("chart-votes-scatter", [{
+    x: d.votes_scatter.votes,
+    y: d.votes_scatter.rating,
+    text: d.votes_scatter.name,
+    mode: "markers",
+    type: "scatter",
+    marker: { size: 6, opacity: 0.65, color: "#4CA87A" }
+  }], { xaxis: { title: "Votes (log scale)", type: "log" }, yaxis: { title: "Aggregate Rating", range: [1.5, 5] } });
+});
+</script>
+{% endblock %}

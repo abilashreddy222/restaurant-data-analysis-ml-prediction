@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block page_title %}About This Project{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 860px; margin-bottom: 20px;">
+  <h3 class="card-title">About Restaurant Data Analysis &amp; Rating Prediction</h3>
+  <p class="card-subtitle">Overview of the platform, dataset, and rating estimation workflow.</p>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">What is this website?</h4>
+  <p style="color: var(--text-secondary);">
+    This platform turns a dataset of <strong>9,551 real restaurants</strong> across <strong>141 cities</strong> and <strong>15 countries</strong> into an easy-to-explore visual dashboard. Instead of reading raw spreadsheets, anyone can search restaurants, compare cuisines and price tiers, and estimate a restaurant's rating out of 5.0.
+  </p>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">How does the Rating Predictor work?</h4>
+  <p style="color: var(--text-secondary);">
+    We trained four Machine Learning models on historical restaurant data (city, cuisine, price tier, cost, online delivery, table booking, and customer votes). When you fill out the form on <strong>Predict a Rating</strong>, the model compares your choices against patterns from thousands of real listings and explains which factors pushed your estimated score up or down.
+  </p>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">Understanding the Accuracy Numbers</h4>
+  <ul style="color: var(--text-secondary); padding-left: 18px; line-height: 1.8;">
+    <li><strong>Full Dataset (96.3% R&sup2;):</strong> Across all 9,551 listings, the Random Forest model accurately separates unrated restaurants (0.0 stars, 3 or fewer votes) from rated ones (1.8–4.9 stars).</li>
+    <li><strong>Rated Restaurants Only (65.1% R&sup2;):</strong> Among already-rated restaurants, estimates are within <strong>~0.24 stars</strong> on average.</li>
+  </ul>
+
+  <h4 style="margin-top: 16px; font-size: 14px;">Technology &amp; Purpose</h4>
+  <p style="color: var(--text-secondary);">
+    Built as an interactive restaurant analytics and rating prediction platform using Python, Flask, Plotly, Scikit-learn, and SQLite.
+  </p>
+</div>
+{% endblock %}

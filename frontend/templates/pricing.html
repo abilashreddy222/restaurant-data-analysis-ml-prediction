@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block page_title %}Price Analysis{% endblock %}
+
+{% block content %}
+<div class="notice">
+  <strong>What this page shows:</strong> How restaurant price tiers (Tier 1 = budget, Tier 4 = fine dining) compare to ratings, plus a list of affordable hidden gems (Tier 1–2 with 4.3+ stars). Higher-priced restaurants tend to have higher average ratings, though price alone does not cause high ratings.
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 class="card-title">Rating Distribution by Price Tier (Rated)</h3>
+    <div id="chart-price-box" class="chart-box"></div>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Price Tier Summary</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Tier</th><th>Count</th><th>Rated Mean</th><th>All Mean</th><th>Avg Votes</th><th>Delivery %</th><th>Booking %</th></tr>
+        </thead>
+        <tbody>
+          {% for p in data.price_summary %}
+          <tr>
+            <td><strong>Tier {{ p['Price range'] }}</strong></td>
+            <td>{{ "{:,}".format(p['total_count']) }}</td>
+            <td>{{ p['avg_rating_rated'] }}</td>
+            <td>{{ p['avg_rating_all'] }}</td>
+            <td>{{ p['avg_votes'] }}</td>
+            <td>{{ p['delivery_pct'] }}%</td>
+            <td>{{ p['booking_pct'] }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 class="card-title">High-Rated Affordable Restaurants (Price Tier &le; 2, Rating &ge; 4.3, Votes &ge; 50)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Restaurant</th><th>City</th><th>Cuisines</th><th>Tier</th><th>Avg Cost (2)</th><th>Rating</th><th>Votes</th></tr>
+      </thead>
+      <tbody>
+        {% for g in data.affordable_gems %}
+        <tr>
+          <td><strong>{{ g['Restaurant Name'] }}</strong></td>
+          <td>{{ g['City'] }}</td>
+          <td class="wrap-cell">{{ g['Cuisines'] }}</td>
+          <td>Tier {{ g['Price range'] }}</td>
+          <td>{{ "{:,}".format(g['Average Cost for two']) }} {{ g['Currency'] }}</td>
+          <td><span class="badge badge-success">{{ g['Aggregate rating'] }}</span></td>
+          <td>{{ "{:,}".format(g['Votes']) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const d = {{ data_json | safe }};
+  const traces = Object.entries(d.rating_by_tier).map(([tier, vals]) => ({
+    y: vals, name: tier, type: "box", boxmean: true
+  }));
+  renderChart("chart-price-box", traces, {
+    yaxis: { title: "Aggregate Rating", range: [1.5, 5] }
+  });
+});
+</script>
+{% endblock %}
