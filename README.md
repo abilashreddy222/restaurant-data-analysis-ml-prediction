@@ -1,5 +1,7 @@
 # Restaurant Data Analysis & Rating Prediction
 
+**Live Web App:** https://restaurant-data-analysis-ml-prediction.onrender.com
+
 An interactive web platform built with **Flask, Plotly, Scikit-learn, and SQLite** that turns a dataset of **9,551 real restaurants** into visual insights and machine learning rating estimates.
 
 ---

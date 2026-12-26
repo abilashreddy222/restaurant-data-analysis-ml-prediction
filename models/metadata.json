@@ -1,5 +1,6 @@
 {
-  "trained_at": "2026-12-26T04:58:51+00:00",
+  "trained_at": "2026-12-26T16:36:31+00:00",
+  "sklearn_version": "1.9.0",
   "random_seed": 42,
   "dataset_rows": 9551,
   "scenarios": {

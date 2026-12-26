@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+import sklearn
 from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 
 from config import Config
@@ -18,7 +20,7 @@ from backend.data_loader import get_dataset
 from backend.database import get_prediction_by_id, get_recent_predictions, init_db, save_prediction
 from backend.explainability import explain_single_prediction
 from backend.exports import dataframe_to_csv_bytes, dataframe_to_excel_bytes
-from backend.ml_pipeline import MODEL_NAMES, SCENARIO_FEATURES, load_metadata, predict_rating
+from backend.ml_pipeline import MODEL_NAMES, SCENARIO_FEATURES, load_metadata, predict_rating, train_and_save_all
 
 
 def _parse_explorer_params(args) -> dict:
@@ -69,6 +71,15 @@ def create_app(test_config: dict | None = None) -> Flask:
     db_path = app.config["DB_PATH"]
 
     init_db(db_path)
+
+    # Ensure saved .joblib tree models match the runtime scikit-learn version
+    try:
+        meta = load_metadata(models_dir)
+        if meta.get("sklearn_version") != sklearn.__version__:
+            train_and_save_all(data_path=data_path, models_dir=models_dir)
+    except Exception:
+        if Path(data_path).exists():
+            train_and_save_all(data_path=data_path, models_dir=models_dir)
 
     @app.context_processor
     def inject_globals():
@@ -398,6 +409,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             )
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
+        except Exception:
+            return jsonify({"error": "Prediction failed due to an unexpected server error."}), 500
 
     # --- Export Routes ---
 

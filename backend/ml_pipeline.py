@@ -9,6 +9,7 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
@@ -152,6 +153,7 @@ def train_and_save_all(
 
     metadata: dict[str, Any] = {
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "sklearn_version": sklearn.__version__,
         "random_seed": seed,
         "dataset_rows": int(len(df)),
         "scenarios": {},
@@ -195,6 +197,7 @@ def train_and_save_all(
         }
 
         best_key = None
+        best_pipe = None
         best_r2 = -999.0
 
         for model_key, estimator in _make_estimators(seed).items():
@@ -237,11 +240,11 @@ def train_and_save_all(
             if test_metrics["r2"] > best_r2:
                 best_r2 = test_metrics["r2"]
                 best_key = model_key
+                best_pipe = pipe
 
         scenario_meta["best_model"] = best_key
 
         # Compute permutation importance on the best model for this scenario
-        best_pipe = joblib.load(out_dir / f"{scenario_key}__{best_key}.joblib")
         perm = permutation_importance(
             best_pipe, X_test, y_test, n_repeats=5, random_state=seed, n_jobs=-1
         )
